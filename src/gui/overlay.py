@@ -2,12 +2,12 @@
 
 # Form implementation generated from reading ui file 'overlay.ui'
 #
-# Created by: PyQt5 UI code generator 5.12.3
+# Qt Designer form adapted for PySide6
 #
 # WARNING! All changes made in this file will be lost!
 
 
-from PyQt5 import QtCore, QtGui, QtWidgets
+from PySide6 import QtCore, QtGui, QtWidgets
 
 
 class DragButton(QtWidgets.QPushButton):
@@ -17,8 +17,8 @@ class DragButton(QtWidgets.QPushButton):
         self.__mouseMovePos = None
         
         if event.button() == QtCore.Qt.LeftButton:
-            self.__mousePressPos = event.globalPos()
-            self.__mouseMovePos = event.globalPos()
+            self.__mousePressPos = event.globalPosition().toPoint()
+            self.__mouseMovePos = event.globalPosition().toPoint()
 
         super(DragButton, self).mousePressEvent(event)
 
@@ -26,7 +26,7 @@ class DragButton(QtWidgets.QPushButton):
         if event.buttons() == QtCore.Qt.LeftButton:
             # adjust offset from clicked point to origin of widget
             currPos = self.mapToGlobal(self.pos())
-            globalPos = event.globalPos()
+            globalPos = event.globalPosition().toPoint()
             diff = globalPos - self.__mouseMovePos
             newPos = self.mapFromGlobal(currPos + diff)
             
@@ -38,7 +38,7 @@ class DragButton(QtWidgets.QPushButton):
 
     def mouseReleaseEvent(self, event):
         if self.__mousePressPos is not None:
-            moved = event.globalPos() - self.__mousePressPos 
+            moved = event.globalPosition().toPoint() - self.__mousePressPos
             
             if moved.manhattanLength() > 3:
                 event.ignore()
@@ -54,8 +54,8 @@ class DragTable(QtWidgets.QTableWidget):
         self.__mouseMovePos = None
         
         if event.button() == QtCore.Qt.LeftButton:
-            self.__mousePressPos = event.globalPos()
-            self.__mouseMovePos = event.globalPos()
+            self.__mousePressPos = event.globalPosition().toPoint()
+            self.__mouseMovePos = event.globalPosition().toPoint()
 
         super(DragTable, self).mousePressEvent(event)
 
@@ -63,7 +63,7 @@ class DragTable(QtWidgets.QTableWidget):
         if event.buttons() == QtCore.Qt.LeftButton:
             # adjust offset from clicked point to origin of widget
             currPos = self.mapToGlobal(self.pos())
-            globalPos = event.globalPos()
+            globalPos = event.globalPosition().toPoint()
             diff = globalPos - self.__mouseMovePos
             newPos = self.mapFromGlobal(currPos + diff)
             
@@ -75,7 +75,7 @@ class DragTable(QtWidgets.QTableWidget):
 
     def mouseReleaseEvent(self, event):
         if self.__mousePressPos is not None:
-            moved = event.globalPos() - self.__mousePressPos 
+            moved = event.globalPosition().toPoint() - self.__mousePressPos
             
             if moved.manhattanLength() > 3:
                 event.ignore()
@@ -109,7 +109,7 @@ class Ui_Overlay(object):
         font.setFamily("Source Code Pro Semibold")
         font.setPointSize(20)
         font.setBold(True)
-        font.setWeight(75)
+        font.setWeight(QtGui.QFont.Weight.Bold)
         self.telem_table.setFont(font)
         self.telem_table.setFrameShape(QtWidgets.QFrame.NoFrame)
         self.telem_table.setSizeAdjustPolicy(QtWidgets.QAbstractScrollArea.AdjustToContents)
@@ -174,4 +174,4 @@ if __name__ == "__main__":
     ui = Ui_Overlay()
     ui.setupUi(Overlay)
     Overlay.show()
-    sys.exit(app.exec_())
+    sys.exit(app.exec())

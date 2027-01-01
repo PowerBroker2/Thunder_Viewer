@@ -1,0 +1,5 @@
+PySide6-Essentials==6.12.1
+cryptography>=44
+websockets>=16,<17
+pySerialTransfer==3.0.0
+WarThunder==2.4.0

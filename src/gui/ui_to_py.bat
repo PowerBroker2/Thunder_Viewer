@@ -1,4 +1,6 @@
-pyuic5 -x gui.ui -o gui.py
-pyuic5 -x remotePlayGui.ui -o remotePlayGui.py
-pyuic5 -x usbFieldsGui.ui -o usbFieldsGui.py
-pyuic5 -x overlay.ui -o overlay.py
+@echo off
+setlocal
+pyside6-uic "%~dp0remotePlayGui.ui" -o "%~dp0remotePlayGui.py"
+if errorlevel 1 exit /b 1
+pyside6-uic "%~dp0usbFieldsGui.ui" -o "%~dp0usbFieldsGui.py"
+rem overlay.py is maintained by hand to preserve its draggable widgets.

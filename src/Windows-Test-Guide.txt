@@ -1,0 +1,19 @@
+Thunder Viewer - Windows x64 test build
+
+1. Extract the whole ZIP. Open the Thunder Viewer folder and double-click
+   Thunder Viewer.exe. Keep the _internal folder beside it.
+2. On one computer, click Host room and wait for Copy invite to become available.
+   Send the copied invite privately to the tester. It grants permission to read
+   the room's telemetry.
+3. On the other computer, paste the invite into Private room and click Join room.
+   For a separate-network test, use a different internet connection. Both clients
+   should show the room as connected.
+4. Enter an active War Thunder flight on each computer and click Start recording.
+   Received tracks are saved in the remote subfolder of the selected ACMI folder.
+   Install Tacview separately if you want to play the ACMI files.
+5. On the host, click Stop hosting and check that the other viewer disconnects.
+   Use Stop recording on each computer to finish the local files.
+
+Python and cloudflared are bundled. Hosting and joining use outbound connections
+and require no router port forwarding. This unsigned test build uses the
+Cloudflare Quick Tunnel service for the lifetime of the room.

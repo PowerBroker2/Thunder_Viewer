@@ -1,71 +1,126 @@
 import datetime as dt
+from queue import Empty, Full, Queue
+from select import select
 from socketserver import TCPServer, BaseRequestHandler
-from PyQt5.QtCore import QThread
-from WarThunder import acmi
+from threading import Event
+from time import monotonic
+
+from PySide6.QtCore import QThread, Signal
+
+from constants import ACMI_HEADER_TEXT
+
+
+TACVIEW_HOST = "127.0.0.1"
+TACVIEW_PORT = 42674
+PROTOCOL = b"XtraLib.Stream.0\nTacview.RealTimeTelemetry.0\n"
+HOST_HANDSHAKE = PROTOCOL + b"Thunder Viewer\n\0"
 
 
 class StreamThread(QThread):
-    '''
-    Description:
-    ------------
-    Thread class used to stream personal and remote player match data via a
-    localhost TCP connection with Tacview
-    '''
-    
+    connection_changed = Signal(bool)
+    listening = Signal()
+    failed = Signal(str)
+
     def __init__(self, parent=None):
-        super(StreamThread, self).__init__(parent)
+        super().__init__(parent)
         self.port = parent.ui.live_telem_port.value()
-        self.MAX_BUFF_LEN = 100
-        
+        self.stop_event = Event()
+        self.frames = Queue(maxsize=100)
+        self.client_active = Event()
+        self.started_at = monotonic()
+        self.reference_time = dt.datetime.utcnow()
+
+    def enqueue(self, line):
+        if not self.client_active.is_set():
+            return
+        _, separator, properties = line.partition("\n")
+        if not separator:
+            return
+        line = f"#{monotonic() - self.started_at:.3f}\n{properties}"
+        try:
+            self.frames.put_nowait(line)
+        except Full:
+            try:
+                self.frames.get_nowait()
+            except Empty:
+                pass
+            self.frames.put_nowait(line)
+
+    def stop(self):
+        self.stop_event.set()
+
     def run(self):
         try:
-            self.server = TCPServer(('localhost', self.port), StreamHandler)
-            self.server.serve_forever()
-        except OSError:
-            print('ERROR: TCP port in use - please pick a different port')
+            with StreamServer((TACVIEW_HOST, self.port), StreamHandler) as server:
+                server.timeout = 0.2
+                server.stop_event = self.stop_event
+                server.frames = self.frames
+                server.client_active = self.client_active
+                server.reference_time = self.reference_time
+                server.connection_changed = self.connection_changed
+                self.listening.emit()
+                while not self.stop_event.is_set():
+                    server.handle_request()
+        except OSError as exc:
+            self.failed.emit(f"Tacview server could not start: {exc}")
 
+
+class StreamServer(TCPServer):
+    allow_reuse_address = True
 
 
 class StreamHandler(BaseRequestHandler):
-    '''
-    Description:
-    ------------
-    Stream personal and remote player match data via a localhost TCP connection
-    with Tacview
-    '''
-    
-    MAX_BUFF_LEN     = 100
-    remote_data_buff = []
-    
+    def receive_handshake(self):
+        handshake = bytearray()
+        deadline = monotonic() + 3
+        while len(handshake) < 1024 and not self.server.stop_event.is_set():
+            remaining = deadline - monotonic()
+            if remaining <= 0:
+                break
+            self.request.settimeout(min(0.2, remaining))
+            try:
+                chunk = self.request.recv(1024 - len(handshake))
+            except TimeoutError:
+                continue
+            if not chunk:
+                break
+            handshake.extend(chunk)
+            if b"\0" in handshake:
+                fields = handshake.split(b"\0", 1)[0].split(b"\n")
+                return len(fields) == 4 and handshake.startswith(PROTOCOL)
+        return False
+
     def handle(self):
-        self.request.sendall(b'XtraLib.Stream.0\nTacview.RealTimeTelemetry.0\nThunder_Viewer\n\x00')
-        self.data = self.request.recv(1024).strip()
-        self.read_index = 0
-        
-        init_str = acmi.header_mandatory.format(filetype='text/acmi/tacview',
-                                                acmiver='2.1',
-                                                reftime=dt.datetime.utcnow().isoformat())
-        
+        connected = False
+        self.request.settimeout(0.5)
         try:
-            payload = bytes(init_str, encoding='utf8')
-            self.request.sendall(payload)
-        except ConnectionAbortedError:
-            print('Tacview closed live-telemetry connection')
+            self.request.sendall(HOST_HANDSHAKE)
+            if not self.receive_handshake():
+                return
+            self.request.settimeout(0.5)
+            header = ACMI_HEADER_TEXT.format(reftime=self.server.reference_time.isoformat())
+            self.request.sendall(header.encode("utf-8"))
+            while True:
+                try:
+                    self.server.frames.get_nowait()
+                except Empty:
+                    break
+            connected = True
+            self.server.client_active.set()
+            self.server.connection_changed.emit(True)
+            while not self.server.stop_event.is_set():
+                # After the handshake Tacview sends no application data. A readable
+                # socket signals closure or unexpected input, even between samples.
+                if select([self.request], [], [], 0)[0]:
+                    return
+                try:
+                    frame = self.server.frames.get(timeout=0.2)
+                except Empty:
+                    continue
+                self.request.sendall(frame.encode("utf-8"))
+        except OSError:
             return
-        
-        while True:
-            # clear out buffer in case of memory leak
-            if len(self.remote_data_buff) > self.MAX_BUFF_LEN:
-                self.remote_data_buff = []
-            
-            if self.remote_data_buff:
-                # process and clear input buffer
-                for index in range(len(self.remote_data_buff)-1, -1, -1):
-                    try:
-                        payload = bytes(self.remote_data_buff[index], encoding='utf8')
-                        self.request.sendall(payload)
-                    except ConnectionAbortedError:
-                        print('Tacview closed live-telemetry connection')
-                        return
-                    
-                    self.remote_data_buff.pop(index)
+        finally:
+            if connected:
+                self.server.client_active.clear()
+                self.server.connection_changed.emit(False)

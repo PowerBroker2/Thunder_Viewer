@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+/dist/
+/build/
+/logs/
+/src/dist/
+/src/build/
+/src/logs/

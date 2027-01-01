@@ -2,12 +2,12 @@
 
 # Form implementation generated from reading ui file 'usbFieldsGui.ui'
 #
-# Created by: PyQt5 UI code generator 5.12.3
+# Qt Designer form adapted for PySide6
 #
 # WARNING! All changes made in this file will be lost!
 
 
-from PyQt5 import QtCore, QtGui, QtWidgets
+from PySide6 import QtCore, QtGui, QtWidgets
 
 
 class Ui_usbFieldManager(object):
@@ -93,4 +93,4 @@ if __name__ == "__main__":
     ui = Ui_usbFieldManager()
     ui.setupUi(usbFieldManager)
     usbFieldManager.show()
-    sys.exit(app.exec_())
+    sys.exit(app.exec())

@@ -1,27 +1,22 @@
 import os
+import sys
 from getpass import getuser
 
 
 USERNAME     = getuser()
-BROKER_HOST  = 'broker.hivemq.com'
-TIME_FORMAT  = '%Y-%m-%dT%H:%M:%S.%f'
 APP_DIR      = os.path.dirname(os.path.realpath(__file__))
-LOGS_DIR     = os.path.join(APP_DIR, 'logs')
-MQTT_DIR     = os.path.join(APP_DIR, 'mqtt')
-REMOTE_DIR   = os.path.join(MQTT_DIR, 'remote_players')
-REF_FILE     = os.path.join(MQTT_DIR, 'reference.txt')
-TEXTURES_DIR = os.path.join(os.environ['APPDATA'], r'Tacview\Data\Terrain\Textures')
+if sys.platform == "win32":
+    data_home = os.environ.get("LOCALAPPDATA", os.path.expanduser("~"))
+else:
+    data_home = os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share")
+USER_DATA_DIR = os.path.join(data_home, "ThunderViewer")
+LOGS_DIR     = os.path.join(USER_DATA_DIR if getattr(sys, "frozen", False) else APP_DIR, "logs")
+TEXTURES_DIR = os.path.join(os.environ.get('APPDATA', os.path.expanduser('~')), r'Tacview\Data\Terrain\Textures')
 XML_NAME     = 'CustomTextureList.xml'
 TEXTURE_XML_TEMPLATE  = os.path.join(APP_DIR, XML_NAME)
 TEXTURE_XML  = os.path.join(TEXTURES_DIR, XML_NAME)
 TITLE_FORMAT = '{timestamp}_{user}.acmi'
-ACMI_HEADER  = {'DataSource': '',
-                'DataRecorder': '',
-                'Author': '',
-                'Title': '',
-                'Comments': '',
-                'ReferenceLongitude': 0,
-                'ReferenceLatitude': 0}
+ACMI_HEADER_TEXT = "FileType=text/acmi/tacview\nFileVersion=2.2\n0,ReferenceTime={reftime}Z\n"
 ACMI_ENTRY   = {'T': '',
                 'Throttle': 0,
                 'RollControlInput': 0,
@@ -46,4 +41,7 @@ INITIAL_META = {'Slot': 0,
                 'Color': None,
                 'Callsign': None,
                 'Coalition': None}
-glob_ref_time = False
+
+
+def acmi_text(value):
+    return str(value).replace("\\", "\\\\").replace(",", "\\,").replace("\r", " ").replace("\n", " ")

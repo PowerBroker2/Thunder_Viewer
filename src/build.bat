@@ -1,1 +1,4 @@
-pyinstaller -F Thunder_Viewer.spec
+@echo off
+setlocal
+powershell -NoProfile -File "%~dp0build-windows.ps1" %*
+exit /b %errorlevel%
